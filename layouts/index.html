@@ -81,6 +81,9 @@
       var x = 40, y = 40;
       var vx = 220, vy = 180;
       var scale = 1, targetScale = 1;
+      var roll = 0; // current rotation, radians
+      var rollEnd = 0; // rotation a barrel roll eases toward
+      var rolling = false;
       var lastTime = null;
       var boost = 0; // stacks per click, decays over time; speed grows without bound
       var w = 0, h = 0; // cached element size, measured once after load
@@ -170,6 +173,12 @@
           var ang = Math.atan2(vy, vx) + nudge;
           vx = Math.cos(ang) * spd;
           vy = Math.sin(ang) * spd;
+
+          // rare barrel roll on bounce
+          if (!rolling && Math.random() < 1 / 40) {
+            rolling = true;
+            rollEnd = roll + (Math.random() < 0.5 ? -1 : 1) * Math.PI * 2;
+          }
         }
 
         if (hitX && hitY) {
@@ -188,7 +197,17 @@
 
         // frame-rate independent easing toward the target scale
         scale += (targetScale - scale) * (1 - Math.exp(-9 * dt));
-        el.style.transform = 'translate(' + x + 'px, ' + y + 'px) scale(' + scale.toFixed(4) + ')';
+
+        if (rolling) {
+          roll += (rollEnd - roll) * (1 - Math.exp(-10 * dt));
+          if (Math.abs(rollEnd - roll) < 0.02) {
+            roll = 0;
+            rollEnd = 0;
+            rolling = false;
+          }
+        }
+
+        el.style.transform = 'translate(' + x + 'px, ' + y + 'px) rotate(' + roll.toFixed(4) + 'rad) scale(' + scale.toFixed(4) + ')';
 
         updateConfetti(dt);
         requestAnimationFrame(tick);
