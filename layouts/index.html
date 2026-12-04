@@ -27,7 +27,8 @@
       -webkit-user-drag: none;
       -webkit-tap-highlight-color: transparent;
       pointer-events: auto;
-      cursor: pointer;
+      cursor: grab;
+      touch-action: none;
     }
 
     #dvd:focus-visible {
@@ -92,6 +93,9 @@
       var TRAIL_LIFE = 0.45; // seconds a ghost survives
       var lastSnapX = -1e9, lastSnapY = -1e9;
       var running = false;
+      var grabbed = false; // pointer holds the sandwich: x/y follow the hand
+      var grabOffX = 0, grabOffY = 0;
+      var samples = []; // recent pointer positions, for throw velocity
       var reducedMotion = !!(window.matchMedia
         && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -177,42 +181,46 @@
 
         var spd = Math.sqrt(vx * vx + vy * vy);
 
-        x += vx * dt;
-        y += vy * dt;
+        if (grabbed) {
+          // held by the pointer: position comes from pointermove, physics waits
+        } else {
+          x += vx * dt;
+          y += vy * dt;
 
-        var hitX = false, hitY = false;
+          var hitX = false, hitY = false;
 
-        if (x <= 0) { x = 0; vx = Math.abs(vx); hitX = true; }
-        else if (x >= maxX) { x = maxX; vx = -Math.abs(vx); hitX = true; }
-        if (y <= 0) { y = 0; vy = Math.abs(vy); hitY = true; }
-        else if (y >= maxY) { y = maxY; vy = -Math.abs(vy); hitY = true; }
+          if (x <= 0) { x = 0; vx = Math.abs(vx); hitX = true; }
+          else if (x >= maxX) { x = maxX; vx = -Math.abs(vx); hitX = true; }
+          if (y <= 0) { y = 0; vy = Math.abs(vy); hitY = true; }
+          else if (y >= maxY) { y = maxY; vy = -Math.abs(vy); hitY = true; }
 
-        if (hitX || hitY) {
-          // tiny random angle nudge to prevent repetitive loops
-          var nudge = (Math.random() - 0.5) * 0.08;
-          var ang = Math.atan2(vy, vx) + nudge;
-          vx = Math.cos(ang) * spd;
-          vy = Math.sin(ang) * spd;
+          if (hitX || hitY) {
+            // tiny random angle nudge to prevent repetitive loops
+            var nudge = (Math.random() - 0.5) * 0.08;
+            var ang = Math.atan2(vy, vx) + nudge;
+            vx = Math.cos(ang) * spd;
+            vy = Math.sin(ang) * spd;
 
-          // rare barrel roll on bounce
-          if (!rolling && Math.random() < 1 / 40) {
-            rolling = true;
-            rollEnd = roll + (Math.random() < 0.5 ? -1 : 1) * Math.PI * 2;
+            // rare barrel roll on bounce
+            if (!rolling && Math.random() < 1 / 40) {
+              rolling = true;
+              rollEnd = roll + (Math.random() < 0.5 ? -1 : 1) * Math.PI * 2;
+            }
           }
-        }
 
-        if (hitX && hitY) {
-          burstConfetti(x + w / 2, y + h / 2);
-        }
+          if (hitX && hitY) {
+            burstConfetti(x + w / 2, y + h / 2);
+          }
 
-        // decay boost and steer speed toward boosted target
-        if (boost > 0) {
-          boost = Math.max(0, boost - dt * 0.35);
-          var curSpd = Math.sqrt(vx * vx + vy * vy);
-          var targetSpd = 220 + boost * 180;
-          var ratio = targetSpd / curSpd;
-          vx *= ratio;
-          vy *= ratio;
+          // decay boost and steer speed toward boosted target
+          if (boost > 0) {
+            boost = Math.max(0, boost - dt * 0.35);
+            var curSpd = Math.sqrt(vx * vx + vy * vy);
+            var targetSpd = 220 + boost * 180;
+            var ratio = targetSpd / curSpd;
+            vx *= ratio;
+            vy *= ratio;
+          }
         }
 
         // frame-rate independent easing toward the target scale
@@ -228,7 +236,7 @@
         }
 
         // spawn a ghost every so often while moving fast
-        if (spd > TRAIL_MIN
+        if (!grabbed && spd > TRAIL_MIN
             && (Math.abs(x - lastSnapX) + Math.abs(y - lastSnapY)) > 14) {
           lastSnapX = x;
           lastSnapY = y;
@@ -288,6 +296,54 @@
           e.preventDefault();
           kick();
         }
+      });
+
+      el.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        startMotion();
+        grabbed = true;
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        grabOffX = e.clientX - x;
+        grabOffY = e.clientY - y;
+        samples = [{ t: performance.now(), x: e.clientX, y: e.clientY }];
+        targetScale = 1.15;
+      });
+
+      el.addEventListener('pointermove', function (e) {
+        if (!grabbed) return;
+        samples.push({ t: performance.now(), x: e.clientX, y: e.clientY });
+        if (samples.length > 8) samples.shift();
+        x = Math.min(Math.max(e.clientX - grabOffX, 0), window.innerWidth - w);
+        y = Math.min(Math.max(e.clientY - grabOffY, 0), window.innerHeight - h);
+      });
+
+      function releasePointer(e) {
+        if (!grabbed) return;
+        grabbed = false;
+        targetScale = 1;
+        // throw velocity from the last ~80ms of pointer movement
+        var now = performance.now();
+        var old = samples[0];
+        for (var i = samples.length - 1; i >= 0; i--) {
+          if (now - samples[i].t >= 80) { old = samples[i]; break; }
+        }
+        var dtms = now - old.t;
+        if (dtms <= 5) return;
+        var fvx = (e.clientX - old.x) / dtms * 1000 * 1.5;
+        var fvy = (e.clientY - old.y) / dtms * 1000 * 1.5;
+        var fspd = Math.sqrt(fvx * fvx + fvy * fvy);
+        if (fspd > 40) {
+          vx = fvx;
+          vy = fvy;
+          // a hard throw keeps its speed, like a stack of clicks
+          boost = Math.max(0, (fspd - 220) / 180);
+        }
+      }
+
+      el.addEventListener('pointerup', releasePointer);
+      el.addEventListener('pointercancel', function () {
+        grabbed = false;
+        targetScale = 1;
       });
 
       document.addEventListener('visibilitychange', function () {

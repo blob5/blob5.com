@@ -2,7 +2,8 @@
 
 A DVD-screensaver-style website: a fried fish sandwich bounces around the
 screen forever. When it hits a corner, confetti. Click or tap the sandwich
-to speed it up — every click stacks, and there is no speed limit.
+to speed it up, or grab it and throw it — every bit of energy stacks, and
+there is no speed limit.
 
 Built with [Hugo](https://gohugo.io/). The entire site is one template,
 `layouts/index.html`, plus the sandwich in `assets/`.
