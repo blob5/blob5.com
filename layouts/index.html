@@ -62,11 +62,17 @@
       var vx = 220, vy = 180;
       var scale = 1, targetScale = 1;
       var lastTime = null;
-      var boost = 0; // decays 0->1, adds up to 180px/s extra while active
+      var boost = 0; // stacks per click, decays over time; speed grows without bound
+      var w = 0, h = 0; // cached element size, measured once after load
 
       function resize() {
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
+      }
+
+      function measure() {
+        w = el.offsetWidth;
+        h = el.offsetHeight;
       }
 
       function burstConfetti(cx, cy) {
@@ -117,8 +123,6 @@
       }
 
       function tick(ts) {
-        var w = el.offsetWidth;
-        var h = el.offsetHeight;
         var maxX = window.innerWidth - w;
         var maxY = window.innerHeight - h;
 
@@ -159,7 +163,8 @@
           vy *= ratio;
         }
 
-        scale += (targetScale - scale) * 0.15;
+        // frame-rate independent easing toward the target scale
+        scale += (targetScale - scale) * (1 - Math.exp(-9 * dt));
         el.style.transform = 'translate(' + x + 'px, ' + y + 'px) scale(' + scale.toFixed(4) + ')';
 
         updateConfetti(dt);
@@ -189,17 +194,19 @@
       });
 
       window.addEventListener('resize', function () {
-        x = Math.min(x, Math.max(0, window.innerWidth - el.offsetWidth));
-        y = Math.min(y, Math.max(0, window.innerHeight - el.offsetHeight));
+        x = Math.min(x, Math.max(0, window.innerWidth - w));
+        y = Math.min(y, Math.max(0, window.innerHeight - h));
         resize();
       });
 
       resize();
+      measure();
 
       if (el.complete) {
         requestAnimationFrame(tick);
       } else {
         el.addEventListener('load', function () {
+          measure();
           requestAnimationFrame(tick);
         }, { once: true });
       }
