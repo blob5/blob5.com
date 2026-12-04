@@ -5,8 +5,9 @@ screen forever. When it hits a corner, confetti. Click or tap the sandwich
 to speed it up, or grab it and throw it — every bit of energy stacks, and
 there is no speed limit.
 
-Built with [Hugo](https://gohugo.io/). The entire site is one template,
-`layouts/index.html`, plus the sandwich in `assets/`.
+Built with [Hugo](https://gohugo.io/). Two templates: `layouts/index.html`
+is the screensaver, `layouts/404.html` is where the sandwich ends up when
+a corner goes wrong. The sandwich lives in `assets/`.
 
 ## Run locally
 
