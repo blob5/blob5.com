@@ -1,3 +1,4 @@
-baseURL = 'https://example.org/'
+baseURL = 'https://blob5.com/'
 locale = 'en-us'
-title = 'My New Hugo Project'
+title = 'DVD Screensaver'
+disableKinds = ['taxonomy', 'term']
