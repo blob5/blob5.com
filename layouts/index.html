@@ -30,6 +30,24 @@
       cursor: pointer;
     }
 
+    #dvd:focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 6px;
+    }
+
+    #hint {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      margin: 0;
+      color: #999;
+      font-family: sans-serif;
+      font-size: 14px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
     #confetti-layer {
       position: fixed;
       inset: 0;
@@ -41,17 +59,19 @@
 <body>
   {{ $img := resources.Get "fried-fish-sandwich-hanks.webp" }}
   {{ if $img }}
-    <img id="dvd" src="{{ $img.RelPermalink }}" alt="Bouncing burger" draggable="false">
+    <img id="dvd" src="{{ $img.RelPermalink }}" alt="A fried fish sandwich bouncing around the screen like the classic DVD screensaver logo" tabindex="0" role="button" aria-label="Boost the bouncing sandwich" draggable="false">
   {{ else }}
     <p style="color:#fff; font-family:sans-serif; padding:1rem;">Image not found in assets.</p>
   {{ end }}
 
   <canvas id="confetti-layer" aria-hidden="true"></canvas>
+  <p id="hint" hidden>Reduced motion is on. Click the sandwich or press Enter to start it bouncing.</p>
 
   <script>
     (function () {
       var el = document.getElementById('dvd');
       var canvas = document.getElementById('confetti-layer');
+      var hint = document.getElementById('hint');
       if (!el) return;
 
       var ctx = canvas.getContext('2d');
@@ -64,6 +84,9 @@
       var lastTime = null;
       var boost = 0; // stacks per click, decays over time; speed grows without bound
       var w = 0, h = 0; // cached element size, measured once after load
+      var running = false;
+      var reducedMotion = !!(window.matchMedia
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
       function resize() {
         canvas.width = window.innerWidth;
@@ -171,11 +194,30 @@
         requestAnimationFrame(tick);
       }
 
-      el.addEventListener('touchstart', function (e) {
-        e.preventDefault();
+      function startMotion() {
+        if (running) return;
+        running = true;
+        hint.hidden = true;
+        lastTime = null;
+        requestAnimationFrame(tick);
+      }
+
+      function centerEl() {
+        x = Math.max(0, (window.innerWidth - w) / 2);
+        y = Math.max(0, (window.innerHeight - h) / 2);
+        el.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
+      }
+
+      function kick() {
+        startMotion();
         targetScale = 1.6;
         setTimeout(function () { targetScale = 1; }, 240);
         boost += 0.5;
+      }
+
+      el.addEventListener('touchstart', function (e) {
+        e.preventDefault();
+        kick();
       }, { passive: false });
 
       el.addEventListener('dragstart', function (e) {
@@ -184,31 +226,46 @@
 
       el.addEventListener('click', function (e) {
         e.stopPropagation();
-        targetScale = 1.6;
-        setTimeout(function () { targetScale = 1; }, 240);
-        boost += 0.5;
+        kick();
+      });
+
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          kick();
+        }
       });
 
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) lastTime = null;
+        if (!document.hidden && running) lastTime = null;
       });
 
       window.addEventListener('resize', function () {
+        resize();
+        if (!running) {
+          centerEl();
+          return;
+        }
         x = Math.min(x, Math.max(0, window.innerWidth - w));
         y = Math.min(y, Math.max(0, window.innerHeight - h));
-        resize();
       });
 
       resize();
-      measure();
+
+      function boot() {
+        measure();
+        if (reducedMotion) {
+          centerEl();
+          hint.hidden = false;
+        } else {
+          startMotion();
+        }
+      }
 
       if (el.complete) {
-        requestAnimationFrame(tick);
+        boot();
       } else {
-        el.addEventListener('load', function () {
-          measure();
-          requestAnimationFrame(tick);
-        }, { once: true });
+        el.addEventListener('load', boot, { once: true });
       }
     })();
   </script>
