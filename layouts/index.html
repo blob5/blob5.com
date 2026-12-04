@@ -38,11 +38,11 @@
   </style>
 </head>
 <body>
-  {{ $gif := resources.Get "fried-fish-sandwich-hanks.gif" }}
-  {{ if $gif }}
-    <img id="dvd" src="{{ $gif.RelPermalink }}" alt="Bouncing burger" draggable="false">
+  {{ $img := resources.Get "fried-fish-sandwich-hanks.webp" }}
+  {{ if $img }}
+    <img id="dvd" src="{{ $img.RelPermalink }}" alt="Bouncing burger" draggable="false">
   {{ else }}
-    <p style="color:#fff; font-family:sans-serif; padding:1rem;">GIF not found in assets.</p>
+    <p style="color:#fff; font-family:sans-serif; padding:1rem;">Image not found in assets.</p>
   {{ end }}
 
   <canvas id="confetti-layer" aria-hidden="true"></canvas>
