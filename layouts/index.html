@@ -132,16 +132,18 @@
       function updateCanvas(dt) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        // trail ghosts, newest fading into the dark
+        // trail ghosts: older ones shrink and fade, so they read as echoes
         for (var i = trail.length - 1; i >= 0; i--) {
           var t = trail[i];
           t.life -= dt;
           if (t.life <= 0) { trail.splice(i, 1); continue; }
+          var k = t.life / TRAIL_LIFE; // 1 fresh, 0 expired
           ctx.save();
           ctx.translate(t.x + w / 2, t.y + h / 2);
           ctx.rotate(t.rot);
-          ctx.globalAlpha = t.alpha * (t.life / TRAIL_LIFE);
-          var sw = w * t.s, sh = h * t.s;
+          ctx.globalAlpha = t.alpha * k * k;
+          var sw = w * t.s * (0.35 + 0.65 * k);
+          var sh = h * t.s * (0.35 + 0.65 * k);
           ctx.drawImage(el, -sw / 2, -sh / 2, sw, sh);
           ctx.restore();
         }
@@ -237,7 +239,7 @@
 
         // spawn a ghost every so often while moving fast
         if (!grabbed && spd > TRAIL_MIN
-            && (Math.abs(x - lastSnapX) + Math.abs(y - lastSnapY)) > 14) {
+            && (Math.abs(x - lastSnapX) + Math.abs(y - lastSnapY)) > 26) {
           lastSnapX = x;
           lastSnapY = y;
           trail.push({
