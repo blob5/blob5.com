@@ -87,6 +87,10 @@
       var lastTime = null;
       var boost = 0; // stacks per click, decays over time; speed grows without bound
       var w = 0, h = 0; // cached element size, measured once after load
+      var trail = []; // fading ghost snapshots while moving fast
+      var TRAIL_MIN = 500; // px/s before the smear starts
+      var TRAIL_LIFE = 0.45; // seconds a ghost survives
+      var lastSnapX = -1e9, lastSnapY = -1e9;
       var running = false;
       var reducedMotion = !!(window.matchMedia
         && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -121,8 +125,23 @@
         }
       }
 
-      function updateConfetti(dt) {
+      function updateCanvas(dt) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // trail ghosts, newest fading into the dark
+        for (var i = trail.length - 1; i >= 0; i--) {
+          var t = trail[i];
+          t.life -= dt;
+          if (t.life <= 0) { trail.splice(i, 1); continue; }
+          ctx.save();
+          ctx.translate(t.x + w / 2, t.y + h / 2);
+          ctx.rotate(t.rot);
+          ctx.globalAlpha = t.alpha * (t.life / TRAIL_LIFE);
+          var sw = w * t.s, sh = h * t.s;
+          ctx.drawImage(el, -sw / 2, -sh / 2, sw, sh);
+          ctx.restore();
+        }
+
         for (var i = pieces.length - 1; i >= 0; i--) {
           var p = pieces[i];
           p.life -= dt * 0.85;
@@ -156,6 +175,8 @@
         var dt = Math.min((ts - lastTime) / 1000, 0.05);
         lastTime = ts;
 
+        var spd = Math.sqrt(vx * vx + vy * vy);
+
         x += vx * dt;
         y += vy * dt;
 
@@ -169,7 +190,6 @@
         if (hitX || hitY) {
           // tiny random angle nudge to prevent repetitive loops
           var nudge = (Math.random() - 0.5) * 0.08;
-          var spd = Math.sqrt(vx * vx + vy * vy);
           var ang = Math.atan2(vy, vx) + nudge;
           vx = Math.cos(ang) * spd;
           vy = Math.sin(ang) * spd;
@@ -207,9 +227,24 @@
           }
         }
 
+        // spawn a ghost every so often while moving fast
+        if (spd > TRAIL_MIN
+            && (Math.abs(x - lastSnapX) + Math.abs(y - lastSnapY)) > 14) {
+          lastSnapX = x;
+          lastSnapY = y;
+          trail.push({
+            x: x, y: y,
+            rot: roll,
+            s: scale,
+            life: TRAIL_LIFE,
+            alpha: 0.35 * Math.min(1, (spd - TRAIL_MIN) / 1200)
+          });
+          if (trail.length > 40) trail.shift();
+        }
+
         el.style.transform = 'translate(' + x + 'px, ' + y + 'px) rotate(' + roll.toFixed(4) + 'rad) scale(' + scale.toFixed(4) + ')';
 
-        updateConfetti(dt);
+        updateCanvas(dt);
         requestAnimationFrame(tick);
       }
 
