@@ -359,21 +359,17 @@
       }
 
       el.addEventListener('touchstart', function (e) {
+        // keep synthetic clicks and long-press menus off the sandwich
         e.preventDefault();
-        kick();
       }, { passive: false });
 
       el.addEventListener('dragstart', function (e) {
         e.preventDefault();
       });
 
-      el.addEventListener('click', function (e) {
-        e.stopPropagation();
-        kick();
-      });
-
       document.addEventListener('click', function (e) {
         if (!running) return;
+        if (e.target === el || el.contains(e.target)) return; // taps are handled by release
         // a click in the empty void fires an air-shockwave at that spot
         var diag = Math.sqrt(window.innerWidth * window.innerWidth
           + window.innerHeight * window.innerHeight);
@@ -418,15 +414,20 @@
           if (now - samples[i].t >= 80) { old = samples[i]; break; }
         }
         var dtms = now - old.t;
-        if (dtms <= 5) return;
+        if (dtms <= 5) {
+          kick(); // too brief to measure: treat as a tap
+          return;
+        }
         var fvx = (e.clientX - old.x) / dtms * 1000 * 1.5;
         var fvy = (e.clientY - old.y) / dtms * 1000 * 1.5;
         var fspd = Math.sqrt(fvx * fvx + fvy * fvy);
         if (fspd > 40) {
           vx = fvx;
           vy = fvy;
-          // a hard throw keeps its speed, like a stack of clicks
+          // a hard throw keeps its speed, like a stack of taps
           boost = Math.max(0, (fspd - 220) / 180);
+        } else {
+          kick(); // released without moving: it was a tap
         }
       }
 
