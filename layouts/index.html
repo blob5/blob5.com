@@ -60,7 +60,7 @@
 <body>
   {{ $img := resources.Get "fried-fish-sandwich-hanks.webp" }}
   {{ if $img }}
-    <img id="dvd" src="{{ $img.RelPermalink }}" alt="A fried fish sandwich bouncing around the screen like the classic DVD screensaver logo" tabindex="0" role="button" aria-label="Start the bouncing sandwich" draggable="false">
+    <img id="dvd" src="{{ $img.RelPermalink }}" alt="A fried fish sandwich bouncing around the screen like the classic DVD screensaver logo" tabindex="0" role="button" aria-label="Start or boost the bouncing sandwich" draggable="false">
   {{ else }}
     <p style="color:#fff; font-family:sans-serif; padding:1rem;">Image not found in assets.</p>
   {{ end }}
@@ -351,6 +351,13 @@
         el.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
       }
 
+      function kick() {
+        startMotion();
+        targetScale = 1.6;
+        setTimeout(function () { targetScale = 1; }, 240);
+        boost += 0.5;
+      }
+
       el.addEventListener('touchstart', function (e) {
         // keep synthetic clicks and long-press menus off the sandwich
         e.preventDefault();
@@ -375,6 +382,14 @@
           e.preventDefault();
           startMotion(); // keyboard users can start the screensaver
         }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        // any real keypress boosts; held repeats and bare modifiers do not
+        if (e.repeat) return;
+        if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt'
+            || e.key === 'Meta' || e.key === 'CapsLock' || e.key === 'Escape') return;
+        kick();
       });
 
       el.addEventListener('pointerdown', function (e) {
