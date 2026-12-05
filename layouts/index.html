@@ -93,6 +93,9 @@
       var TRAIL_MIN = 500; // px/s before the smear starts
       var TRAIL_LIFE = 0.45; // seconds a ghost survives
       var lastSnapX = -1e9, lastSnapY = -1e9;
+      var waves = []; // expanding air-shockwaves from background clicks
+      var WAVE_SPEED = 900; // px/s the wavefront travels
+      var WAVE_POWER = 520; // px/s shove at the epicenter
       var running = false;
       var grabbed = false; // pointer holds the sandwich: x/y follow the hand
       var grabOffX = 0, grabOffY = 0;
@@ -155,6 +158,21 @@
           var p = pieces[i];
           p.life -= dt * 0.85;
           if (p.life <= 0) { pieces.splice(i, 1); continue; }
+
+          // a wavefront passing through shoves confetti outward
+          for (var j = 0; j < waves.length; j++) {
+            var wv = waves[j];
+            var wdx = p.x - wv.x, wdy = p.y - wv.y;
+            var wdist = Math.sqrt(wdx * wdx + wdy * wdy);
+            if (wdist > wv.pr && wdist <= wv.r) {
+              var wpower = WAVE_POWER * 0.6 * (1 - wv.r / wv.maxR);
+              if (wdist > 0.001) {
+                p.vx += wdx / wdist * wpower;
+                p.vy += wdy / wdist * wpower;
+              }
+            }
+          }
+
           p.vy += 500 * dt;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
@@ -173,6 +191,17 @@
           }
           ctx.restore();
         }
+
+        // air-shockwave rings, fading as they expand
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2.5;
+        for (var i = 0; i < waves.length; i++) {
+          var wv = waves[i];
+          ctx.globalAlpha = 0.35 * (1 - wv.r / wv.maxR);
+          ctx.beginPath();
+          ctx.arc(wv.x, wv.y, wv.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.globalAlpha = 1;
       }
 
@@ -185,6 +214,30 @@
         lastTime = ts;
 
         var spd = Math.sqrt(vx * vx + vy * vy);
+
+        // expand air-shockwaves; the front shoves the sandwich as it passes
+        for (var i = waves.length - 1; i >= 0; i--) {
+          var wv = waves[i];
+          wv.pr = wv.r;
+          wv.r += WAVE_SPEED * dt;
+          if (wv.r >= wv.maxR) { waves.splice(i, 1); continue; }
+          if (!grabbed && !wv.hit) {
+            var wdx = (x + w / 2) - wv.x;
+            var wdy = (y + h / 2) - wv.y;
+            var wdist = Math.sqrt(wdx * wdx + wdy * wdy);
+            if (wdist > wv.pr && wdist <= wv.r) {
+              wv.hit = true;
+              var power = WAVE_POWER * (1 - wv.r / wv.maxR);
+              if (wdist > 0.001) {
+                vx += wdx / wdist * power;
+                vy += wdy / wdist * power;
+                // like a throw: the shove sets its own sustainable boost
+                var shoveSpd = Math.sqrt(vx * vx + vy * vy);
+                boost = Math.max(0, (shoveSpd - 220) / 180);
+              }
+            }
+          }
+        }
 
         if (grabbed) {
           // held by the pointer: position comes from pointermove, physics waits
@@ -301,6 +354,15 @@
       el.addEventListener('click', function (e) {
         e.stopPropagation();
         kick();
+      });
+
+      document.addEventListener('click', function (e) {
+        if (!running) return;
+        // a click in the empty void fires an air-shockwave at that spot
+        var diag = Math.sqrt(window.innerWidth * window.innerWidth
+          + window.innerHeight * window.innerHeight);
+        waves.push({ x: e.clientX, y: e.clientY, r: 8, pr: 0, maxR: diag * 0.6, hit: false });
+        if (waves.length > 8) waves.shift();
       });
 
       el.addEventListener('keydown', function (e) {
