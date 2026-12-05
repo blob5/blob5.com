@@ -154,6 +154,10 @@
           ctx.restore();
         }
 
+        var wx0 = x + w / 2, wy0 = y + h / 2;
+        var wspd = Math.sqrt(vx * vx + vy * vy);
+        var wakeOn = !grabbed && wspd > 400;
+
         for (var i = pieces.length - 1; i >= 0; i--) {
           var p = pieces[i];
           p.life -= dt * 0.85;
@@ -170,6 +174,18 @@
                 p.vx += wdx / wdist * wpower;
                 p.vy += wdy / wdist * wpower;
               }
+            }
+          }
+
+          // wake turbulence: a fast sandwich drags confetti it passes
+          if (wakeOn) {
+            var tdx = p.x - wx0, tdy = p.y - wy0;
+            var td2 = tdx * tdx + tdy * tdy;
+            if (td2 > 3600 && td2 < 22500) { // 60..150px from its center
+              var tfall = 1 - Math.sqrt(td2) / 150;
+              var tpush = wspd * 5 * tfall * dt;
+              p.vx += vx / wspd * tpush;
+              p.vy += vy / wspd * tpush;
             }
           }
 
