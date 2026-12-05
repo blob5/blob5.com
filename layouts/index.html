@@ -209,8 +209,8 @@
             vx = Math.cos(ang) * spd;
             vy = Math.sin(ang) * spd;
 
-            // rare barrel roll on bounce
-            if (!rolling && Math.random() < 1 / 40) {
+            // corners earn a victory lap; plain bounces rarely show off
+            if (!rolling && (hitX && hitY || Math.random() < 1 / 40)) {
               rolling = true;
               rollEnd = roll + (Math.random() < 0.5 ? -1 : 1) * Math.PI * 2;
             }
