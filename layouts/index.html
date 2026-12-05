@@ -72,7 +72,7 @@
 <body>
   {{ $img := resources.Get "fried-fish-sandwich-hanks.webp" }}
   {{ if $img }}
-    <img id="dvd" src="{{ $img.RelPermalink }}" alt="A fried fish sandwich bouncing around the screen like the classic DVD screensaver logo" tabindex="0" role="button" aria-label="Boost the bouncing sandwich" draggable="false">
+    <img id="dvd" src="{{ $img.RelPermalink }}" alt="A fried fish sandwich bouncing around the screen like the classic DVD screensaver logo" tabindex="0" role="button" aria-label="Start the bouncing sandwich" draggable="false">
   {{ else }}
     <p style="color:#fff; font-family:sans-serif; padding:1rem;">Image not found in assets.</p>
   {{ end }}
@@ -100,7 +100,7 @@
       var rolling = false;
       var squashX = 0, squashY = 0; // impact squash impulses, ease back to zero
       var lastTime = null;
-      var boost = 0; // stacks per click, decays over time; speed grows without bound
+      var boost = 0; // sustains throw/wave speed, easing back toward base; uncapped
       var w = 0, h = 0; // cached element size, measured once after load
       var trail = []; // fading ghost snapshots while moving fast
       var TRAIL_MIN = 500; // px/s before the smear starts
@@ -367,13 +367,6 @@
         el.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
       }
 
-      function kick() {
-        startMotion();
-        targetScale = 1.6;
-        setTimeout(function () { targetScale = 1; }, 240);
-        boost += 0.5;
-      }
-
       el.addEventListener('touchstart', function (e) {
         // keep synthetic clicks and long-press menus off the sandwich
         e.preventDefault();
@@ -385,7 +378,7 @@
 
       document.addEventListener('click', function (e) {
         if (!running) return;
-        if (e.target === el || el.contains(e.target)) return; // taps are handled by release
+        if (e.target === el || el.contains(e.target)) return; // sandwich clicks are grabs, not waves
         // a click in the empty void fires an air-shockwave at that spot
         var diag = Math.sqrt(window.innerWidth * window.innerWidth
           + window.innerHeight * window.innerHeight);
@@ -396,7 +389,7 @@
       el.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          kick();
+          startMotion(); // keyboard users can start the screensaver
         }
       });
 
@@ -448,21 +441,17 @@
           if (now - samples[i].t >= 80) { old = samples[i]; break; }
         }
         var dtms = now - old.t;
-        if (dtms <= 5) {
-          kick(); // too brief to measure: treat as a tap
-          return;
-        }
+        if (dtms <= 5) return;
         var fvx = (e.clientX - old.x) / dtms * 1000 * 1.5;
         var fvy = (e.clientY - old.y) / dtms * 1000 * 1.5;
         var fspd = Math.sqrt(fvx * fvx + fvy * fvy);
         if (fspd > 40) {
           vx = fvx;
           vy = fvy;
-          // a hard throw keeps its speed, like a stack of taps
+          // a hard throw sustains itself, easing back toward base speed
           boost = Math.max(0, (fspd - 220) / 180);
-        } else {
-          kick(); // released without moving: it was a tap
         }
+        // a still release is just a tap: no boost, no fling
       }
 
       el.addEventListener('pointerup', releasePointer);
