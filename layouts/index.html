@@ -49,18 +49,6 @@
       pointer-events: none;
     }
 
-    #grav-hint {
-      position: fixed;
-      left: 24px;
-      bottom: 24px;
-      margin: 0;
-      color: #666;
-      font-family: sans-serif;
-      font-size: 12px;
-      z-index: 10;
-      pointer-events: none;
-    }
-
     #confetti-layer {
       position: fixed;
       inset: 0;
@@ -79,7 +67,6 @@
 
   <canvas id="confetti-layer" aria-hidden="true"></canvas>
   <p id="hint" hidden>Reduced motion is on. Click the sandwich or press Enter to start it bouncing.</p>
-  <p id="grav-hint" aria-live="polite">gravity off — press G or double-click</p>
 
   <script>
     (function () {
@@ -115,8 +102,6 @@
       var samples = []; // recent pointer positions, for throw velocity
       var reducedMotion = !!(window.matchMedia
         && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-      var gravHint = document.getElementById('grav-hint');
-      var gravityOn = false;
 
       function resize() {
         canvas.width = window.innerWidth;
@@ -273,7 +258,6 @@
         if (grabbed) {
           // held by the pointer: position comes from pointermove, physics waits
         } else {
-          if (gravityOn) vy += 900 * dt; // it weighs something
           x += vx * dt;
           y += vy * dt;
 
@@ -391,24 +375,6 @@
           e.preventDefault();
           startMotion(); // keyboard users can start the screensaver
         }
-      });
-
-      function toggleGravity() {
-        gravityOn = !gravityOn;
-        gravHint.textContent = gravityOn
-          ? 'gravity on — press G or double-click'
-          : 'gravity off — press G or double-click';
-        targetScale = 1.35;
-        setTimeout(function () { targetScale = 1; }, 200);
-      }
-
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'g' || e.key === 'G') toggleGravity();
-      });
-
-      document.addEventListener('dblclick', function (e) {
-        if (e.target === el || el.contains(e.target)) return;
-        toggleGravity();
       });
 
       el.addEventListener('pointerdown', function (e) {
